@@ -23,7 +23,7 @@ Version 1.0 held the 844 found with Howe's construction. **Version 1.1 (20 Novem
 - **7 more found by a different method**, the Wagner k-tree: 5 with two type-$p$ primes, 1 with three, and **1 with four**. The last has 2,712 digits and 520 prime factors. As far as we know it is the first with four.
 - **556 Carmichael numbers of order 2 divisible by 5 or 7**: 8 divisible by 5 and 548 divisible by 7. All are rigid (no type-$p$ prime). The smallest found have 106 digits (by 5) and 65 digits (by 7), and both were also verified in Lean. No term of A175531 below $10^{30}$ is divisible by 5 or 7.
 
-All 1,407 numbers are in one OEIS a-file, `data/a175531_composite.txt` (see [Files](#files)).
+All 1,407 numbers are in one OEIS a-file, `data/a175531_composite.txt` (see [Files](#files)). It was published in [A175531](https://oeis.org/A175531) as [`a175531_1.txt`](https://oeis.org/A175531/a175531_1.txt) in revision 57 (26 November 2026), together with a link to this repository and two comments on these numbers. The published file is byte-for-byte identical to the one here.
 
 As far as we know, these are the first substantial lists of such numbers. The first examples, 32 with two such primes and 2 with three, were published with the non-rigid dataset [carmichael-order2-nonrigid](https://github.com/pudepiedj/carmichael-order2-nonrigid) and in the A175531 a-file of non-rigid examples. All 34 are included here.
 
@@ -107,7 +107,7 @@ The model fits the pairs well. Ten hits against 15.1 predicted for the triples i
 | `data/a175531_multi.txt` | the same 844 numbers as an OEIS a-file: the 10 with three type-$p$ primes, then the 834 with two |
 | `data/cn2_ktree_multi.tsv` | the 7 k-tree finds, in the same format as the dataset |
 | `data/cn2_divisible_5_7.tsv` | the 556 divisible by 5 or 7: `log10`, `k`, `divisor`, `generator` (the modulus searched), `method`, `n`, `primes` |
-| `data/a175531_composite.txt` | the OEIS a-file of all 1,407: Part 1 divisible by 5, Part 2 by 7, Part 3 four type-$p$ primes, Part 4 three, Part 5 two |
+| `data/a175531_composite.txt` | the OEIS a-file of all 1,407: Part 1 divisible by 5, Part 2 by 7, Part 3 four type-$p$ primes, Part 4 three, Part 5 two. Published as A175531's `a175531_1.txt` (revision 57) |
 | `data/searches/cn2_ktree_runs.jsonl` | the k-tree run records for sets of two or more type-$p$ primes (7 runs, including 4 null runs) |
 | `data/searches/*.jsonl` | the search records: one line per search, with $L_0$, $T$, pool size, prediction, run time and every value found |
 | `data/targets/` | the priced sets that were searched: `cn2_twin_pairs.json.gz` (pairs) and `cn2_triple_sets.json` (triples) |
