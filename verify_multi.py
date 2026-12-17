@@ -4,6 +4,8 @@
     python3 verify_multi.py [data/cn2_nonrigid_multi.tsv] [--afile data/a175531_multi.txt] [--searches data/searches/*.jsonl]
         [--ktree data/cn2_ktree_multi.tsv --ktree-searches data/searches/cn2_ktree_runs.jsonl]
         [--div57 data/cn2_divisible_5_7.tsv]
+        [--witnesses data/cn2_prime_witnesses_512.tsv --witness-afile data/a175531_primes512.txt
+         --forced data/searches/cn2_forced_p_runs.jsonl.gz]
 
 The dataset is tab-separated (gzip-compressed if the name ends in .gz), one header line, then one row per number,
 sorted by n:
@@ -30,6 +32,16 @@ With --searches: the search records (one JSON object per line: L0, p0s, predicte
 search (L0, p0s) is counted once; every value it reports must be in the dataset with type_p == p0s and n == 1
 (mod L0); times_found must equal the number of distinct searches reporting n; and every row must come from at
 least one search.  It then prints found against predicted for two and for three primes.
+With --witnesses (version 1.2): one Carmichael number of order 2 for each prime 5 <= p < 512 (columns p log10 k
+type_p source n primes). For every row the primes are checked as above, n == 1 or q (mod q^2 - 1) at every prime
+q | n, the primes q with n == q (not 1) are exactly type_p, and p is one of the primes; the column p must run
+through the primes from 5 to 509, each once.
+With --witness-afile: every line of that a-file (p n log10 type_p primes) must be a row of the witness table.
+With --forced: the forced-p searches (one JSON object per line: p, D, pool, count, masks). For each search p is
+prime, p^2 - 1 | D and p does not divide D; every pool prime q is prime, q^2 - 1 | D and q does not divide D;
+and every mask gives a set S of pool primes with p * prod(S) == 1 (mod D), so p * prod(S) is a rigid Carmichael
+number of order 2 divisible by p. Each witness with source "forced" must be one of these numbers (a search for one
+p can supply the witness for another prime of the same number).
 Prints a summary and exits non-zero on any failure.
 """
 import argparse, gzip, json, math, sys
@@ -149,6 +161,9 @@ def main():
     ap.add_argument('--ktree')
     ap.add_argument('--ktree-searches', nargs='+', default=[])
     ap.add_argument('--div57')
+    ap.add_argument('--witnesses')
+    ap.add_argument('--witness-afile')
+    ap.add_argument('--forced')
     a = ap.parse_args()
     op = gzip.open if a.data.endswith('.gz') else open
     with op(a.data, 'rt') as fh:
@@ -285,7 +300,93 @@ def main():
                 print(f'A-FILE: {t[0][:30]}... not in the datasets with primes p = {t[2]} and the same factors')
         print(f'a-file: {seen} numbers, {seen - afail} found in the datasets with the same primes p and factors')
 
-    ok = not bad and not order and not afail and not sfail and not kfail and not dfail
+    wfail = 0
+    forced_found = defaultdict(set)
+    if a.forced:
+        runs = solutions = 0
+        with gzip.open(a.forced, 'rt') as fh:
+            for line in fh:
+                if not line.strip():
+                    continue
+                r = json.loads(line)
+                runs += 1
+                p, D, pool = int(r['p']), int(r['D']), [int(q) for q in r['pool']]
+                masks = [int(m, 16) for m in r['masks']]
+                if not (is_prime(p) and D % (p * p - 1) == 0 and D % p):
+                    wfail += 1
+                    print(f'FORCED p = {p}, D = {D}: p not prime, p^2 - 1 does not divide D, or p | D')
+                if not all(is_prime(q) and D % (q * q - 1) == 0 and D % q and q != p for q in pool):
+                    wfail += 1
+                    print(f'FORCED p = {p}, D = {D}: a pool prime fails q prime, q^2 - 1 | D, q not dividing D')
+                if len(set(masks)) != len(masks) or len(masks) != int(r['count']) or 0 in masks:
+                    wfail += 1
+                    print(f'FORCED p = {p}, D = {D}: masks repeated, empty, or count wrong')
+                for m in masks:
+                    S = [q for i, q in enumerate(pool) if m >> i & 1]
+                    if p * math.prod(S) % D != 1:
+                        wfail += 1
+                        print(f'FORCED p = {p}, D = {D}: mask {m:x} has p * prod(S) != 1 (mod D)')
+                    else:
+                        forced_found[p].add(p * math.prod(S))
+                solutions += len(masks)
+        print(f'forced-p searches: {runs} runs, {solutions} solutions, {sum(len(v) for v in forced_found.values())} '
+              f'distinct rigid CN2s, for p = {", ".join(map(str, sorted(forced_found)))}')
+
+    if a.witnesses:
+        wrows = read_tsv(a.witnesses, ['p', 'log10', 'k', 'type_p', 'source', 'n', 'primes'])
+        wtable = {}
+        for i, f in enumerate(wrows):
+            why = None
+            try:
+                p, lg, k, tp, src, n, ps = f
+                p, n, primes = int(p), int(n), [int(x) for x in ps.split()]
+                tset = [] if tp == '-' else [int(x) for x in tp.split(',')]
+                if len(set(primes)) != len(primes) or primes != sorted(primes) or len(primes) < 2:
+                    why = 'primes repeated, unsorted or fewer than two'
+                elif not all(q < 3 * 10**24 and is_prime(q) for q in primes):
+                    why = 'a listed factor is not prime'
+                elif int(k) != len(primes) or math.prod(primes) != n or f'{math.log10(n):.3f}' != lg:
+                    why = 'k, product or log10 wrong'
+                elif any((n - 1) % (q * q - 1) and (n - q) % (q * q - 1) for q in primes):
+                    why = 'not a Carmichael number of order 2'
+                elif [q for q in primes if (n - 1) % (q * q - 1)] != tset:
+                    why = 'type_p wrong'
+                elif p not in primes:
+                    why = 'p does not divide n'
+                elif src == 'forced' and not any(n in v for v in forced_found.values()):
+                    why = 'source "forced", but not among the forced-p search results'
+                elif src not in ('census', 'nonrigid', 'div57', 'forced'):
+                    why = f'unknown source {src}'
+                else:
+                    wtable[p] = (n, tp, primes)
+            except Exception as e:
+                why = f'unparseable: {e}'
+            if why:
+                wfail += 1
+                print(f'WITNESS FAIL line {i + 2}: {why}')
+        target = [q for q in range(5, 512) if is_prime(q)]
+        if [int(f[0]) for f in wrows] != target:
+            wfail += 1
+            print('WITNESS FAIL: the p column is not the primes 5..509, each once, in order')
+        ks = [len(v[2]) for v in wtable.values()]
+        print(f'witnesses: {len(wrows)} rows, {len(wtable)} verified, covering every prime 5 <= p < 512: '
+              f'{sorted(wtable) == target}; prime factors per witness {min(ks)} to {max(ks)}')
+        if a.witness_afile:
+            seen = matched = 0
+            for line in open(a.witness_afile):
+                if not line.strip() or line.startswith('#'):
+                    continue
+                t = line.split()
+                seen += 1
+                p, n = int(t[0]), int(t[1])
+                if wtable.get(p) != (n, t[3], [int(x) for x in t[4:]]):
+                    wfail += 1
+                    print(f'WITNESS A-FILE: line for p = {p} does not match the witness table')
+                else:
+                    matched += 1
+            print(f'witness a-file: {seen} lines, {matched} match the witness table')
+
+    ok = not bad and not order and not afail and not sfail and not kfail and not dfail and not wfail
     print('ALL ROWS VERIFIED' if ok else 'VERIFICATION FAILED')
     sys.exit(0 if ok else 1)
 

@@ -1,4 +1,4 @@
-# Carmichael numbers of order 2 with two or more exceptional primes, and examples divisible by 5 or 7
+# Carmichael numbers of order 2 with two or more exceptional primes, examples divisible by 5 or 7, and one for every prime below 512
 
 This repository publishes **1,407 Carmichael numbers of order 2** (OEIS [A175531](https://oeis.org/A175531)), every one verified from scratch:
 
@@ -8,6 +8,8 @@ This repository publishes **1,407 Carmichael numbers of order 2** (OEIS [A175531
 
   instead of $n \equiv 1$: **839 with two** such primes, **11 with three** and **1 with four**. The one with four has 2,712 digits and 520 prime factors. As far as we know it is the first.
 - **556 divisible by 5 or 7**: 8 by 5 and 548 by 7. None of these contains a non-rigid prime as a factor.
+
+Version 1.2 adds a table of **95 Carmichael numbers of order 2, one divisible by each prime $5 \le p < 512$**: for each $p$, the smallest we know. So every prime from 5 to 509 divides a term of A175531. (No term is divisible by 2 or 3.) See [Every prime below 512](#every-prime-below-512).
 
 | | numbers | smallest found | file |
 |---|---|---|---|
@@ -23,7 +25,9 @@ Version 1.0 held the 844 found with Howe's construction. **Version 1.1 (20 Novem
 - **7 more found by a different method**, the Wagner k-tree: 5 with two type-$p$ primes, 1 with three, and **1 with four**. The last has 2,712 digits and 520 prime factors. As far as we know it is the first with four.
 - **556 Carmichael numbers of order 2 divisible by 5 or 7**: 8 divisible by 5 and 548 divisible by 7. All are rigid (no type-$p$ prime). The smallest found have 106 digits (by 5) and 65 digits (by 7), and both were also verified in Lean. No term of A175531 below $10^{30}$ is divisible by 5 or 7.
 
-All 1,407 numbers are in one OEIS a-file, `data/a175531_composite.txt` (see [Files](#files)). It was published in [A175531](https://oeis.org/A175531) as [`a175531_1.txt`](https://oeis.org/A175531/a175531_1.txt) in revision 57 (26 November 2026), together with a link to this repository and two comments on these numbers. The published file is byte-for-byte identical to the one here.
+**Version 1.2 (17 December 2026)** adds the table of one Carmichael number of order 2 for each prime $5 \le p < 512$, its own a-file `data/a175531_primes512.txt`, the 17 searches that supplied 16 of the 95, and their check in `verify_multi.py`. Nothing in version 1.1 changed.
+
+All 1,407 numbers of version 1.1 are in one OEIS a-file, `data/a175531_composite.txt` (see [Files](#files)). It was published in [A175531](https://oeis.org/A175531) as [`a175531_1.txt`](https://oeis.org/A175531/a175531_1.txt) in revision 57 (26 November 2026), together with a link to this repository and two comments on these numbers. The published file is byte-for-byte identical to the one here.
 
 As far as we know, these are the first substantial lists of such numbers. The first examples, 32 with two such primes and 2 with three, were published with the non-rigid dataset [carmichael-order2-nonrigid](https://github.com/pudepiedj/carmichael-order2-nonrigid) and in the A175531 a-file of non-rigid examples. All 34 are included here.
 
@@ -108,6 +112,9 @@ The model fits the pairs well. Ten hits against 15.1 predicted for the triples i
 | `data/cn2_ktree_multi.tsv` | the 7 k-tree finds, in the same format as the dataset |
 | `data/cn2_divisible_5_7.tsv` | the 556 divisible by 5 or 7: `log10`, `k`, `divisor`, `generator` (the modulus searched), `method`, `n`, `primes` |
 | `data/a175531_composite.txt` | the OEIS a-file of all 1,407: Part 1 divisible by 5, Part 2 by 7, Part 3 four type-$p$ primes, Part 4 three, Part 5 two. Published as A175531's `a175531_1.txt` (revision 57) |
+| `data/cn2_prime_witnesses_512.tsv` | version 1.2: one number for each prime $5 \le p < 512$: `p`, `log10`, `k`, `type_p` (`-` if rigid), `source`, `n`, `primes` |
+| `data/a175531_primes512.txt` | the same 95 as an OEIS a-file, one line per prime: `p`, the number, `log10`, `type_p`, its prime factors |
+| `data/searches/cn2_forced_p_runs.jsonl.gz` | version 1.2: the 17 forced-$p$ searches, with every solution (268,237) |
 | `data/searches/cn2_ktree_runs.jsonl` | the k-tree run records for sets of two or more type-$p$ primes (7 runs, including 4 null runs) |
 | `data/searches/*.jsonl` | the search records: one line per search, with $L_0$, $T$, pool size, prediction, run time and every value found |
 | `data/targets/` | the priced sets that were searched: `cn2_twin_pairs.json.gz` (pairs) and `cn2_triple_sets.json` (triples) |
@@ -133,7 +140,8 @@ The dataset is tab-separated, with one header line and then one row per number, 
 cd data && shasum -a 256 -c SHA256SUMS && cd ..
 python3 verify_multi.py --afile data/a175531_composite.txt --searches data/searches/cn2_t*.jsonl \
     --ktree data/cn2_ktree_multi.tsv --ktree-searches data/searches/cn2_ktree_runs.jsonl \
-    --div57 data/cn2_divisible_5_7.tsv
+    --div57 data/cn2_divisible_5_7.tsv --witnesses data/cn2_prime_witnesses_512.tsv \
+    --witness-afile data/a175531_primes512.txt --forced data/searches/cn2_forced_p_runs.jsonl.gz
 ```
 
 The original check of version 1.0, `python3 verify_multi.py --afile data/a175531_multi.txt --searches data/searches/cn2_t*.jsonl`, still works.
@@ -160,6 +168,9 @@ k-tree: 7 rows, 7 verified; by number of primes p: 2: 5, 3: 1, 4: 1
 k-tree runs: 7 records, 7 reports, every k-tree row accounted for: True
 divisible by 5 or 7: 556 rows, 556 verified (5: 8, 7: 548), smallest with 5: 106 digits, with 7: 65 digits
 a-file: 1407 numbers, 1407 found in the datasets with the same primes p and factors
+forced-p searches: 17 runs, 268237 solutions, 268237 distinct rigid CN2s, for p = 157, 179, 277, ..., 503
+witnesses: 95 rows, 95 verified, covering every prime 5 <= p < 512: True; prime factors per witness 8 to 33
+witness a-file: 95 lines, 95 match the witness table
 ALL ROWS VERIFIED
 ```
 
@@ -202,6 +213,7 @@ The programs in `tools/` are the ones used, copied as they were run:
 | `cn2_ktree.py`, `cn2_rich_multi_scout.py`, `cn2x/fast/cn2kt.c`, `pool2.c`, `ktjoin.c` | the Wagner k-tree (version 1.1): $2^m$ lists over a pool of huge generators, depth-first in C; every hit is verified exactly. It shows existence only and cannot certify a count or a minimum |
 | `div57/` | the searches for numbers divisible by 5 or 7 (version 1.1): `cn2_systematic_fast_chunked.py` (complete MITM of the $L_7$ pool), `mitm7.c` and `mitm7x.c` (forced-7 and forced-5 MITM), `ktree.c` (Wagner 4-list) |
 | `cn2_composite_afile.py` | writes `data/a175531_composite.txt` from the three datasets and re-verifies it |
+| `primes512/` | version 1.2: `ladderp.py` (choose the modulus $D$ and pool for a forced prime), `make_runs.py` (pack the search output), `make_witnesses.py` (write the witness table and a-file) |
 
 They need `sympy`, `numpy` and `numba` (see `requirements.txt`), and they read and write their records in their own folder. The scouts read the box table `cn2_box_fecundity.csv`, which is not included. Their outputs, the priced sets actually searched, are in `data/targets/`. To rerun a harvest, copy the sets into `tools/`, for example:
 
@@ -210,6 +222,34 @@ cp data/targets/cn2_triple_sets.json tools/
 cd tools
 python3 cn2_triple_harvest.py --pmax 84 --hours 8      # resumable: repeat the same command
 ```
+
+## Every prime below 512
+
+`data/cn2_prime_witnesses_512.tsv` gives, for each prime $5 \le p < 512$, a Carmichael number of order 2 divisible by $p$: the smallest we know, not necessarily the smallest that exists. The column `source` says where each came from:
+
+| source | primes $p$ | where the number is |
+|---|---|---|
+| `census` | 72 | a term below $10^{30}$, in the certified census (the b-file of A175531) |
+| `nonrigid` | 5 (193, 269, 373, 443, 491) | the non-rigid dataset [carmichael-order2-nonrigid](https://github.com/pudepiedj/carmichael-order2-nonrigid); each has the single type-$p$ prime 193 |
+| `div57` | 2 (5, 7) | `data/cn2_divisible_5_7.tsv` |
+| `forced` | 16 | `data/searches/cn2_forced_p_runs.jsonl.gz` |
+
+The 16 primes from the forced searches are 157, 179, 277, 283, 293, 317, 347, 353, 367, 383, 421, 439, 457, 467, 487 and 503. For 277, 317, 347, 383, 421, 457, 467 and 503 no example was known before. Each of these has a large prime factor in $p^2-1$: $(p-1)/4 = 79$ for 317, and $(p-1)/2$ or $(p+1)/2$ is prime for the other seven. A modulus built from small primes therefore never contains $p^2-1$, which is why the earlier searches missed them.
+
+A forced search fixes $p$ and a modulus $D$ with $p^2-1 \mid D$ and $p \nmid D$. It takes 63 primes $q \nmid D$ with $q^2-1 \mid D$, chosen by `tools/primes512/ladderp.py` to make $\varphi(D)$ as small as it can, and finds every subset $S$ of them with $p\prod S \equiv 1 \pmod D$, using `tools/div57/mitm7.c` (`./mitm7 p 31 32 32 < pool > sol`). Each such $p\prod S$ is a rigid Carmichael number of order 2 divisible by $p$. Each search took 2 to 3 minutes and about 68 GB of memory, and found between 3,961 and 50,598 numbers. The search for 317 also supplied the witness for 157.
+
+The witnesses are short: each has between 8 and 33 prime factors, with median 11. More than 20 occur only for 5 (33), 491 (24), 7 (22) and 443 (21).
+
+With `--witnesses`, `--witness-afile` and `--forced`, `verify_multi.py` checks that:
+- every witness is a Carmichael number of order 2 divisible by its $p$, with the type-$p$ primes listed;
+- the column `p` runs through the primes from 5 to 509, each once;
+- every line of the a-file matches the table;
+- every solution of every forced search satisfies $p\prod S \equiv 1 \pmod D$, with $p^2-1 \mid D$ and $q^2-1 \mid D$ for every pool prime $q$;
+- every witness from `forced` is among those solutions.
+
+The same statement, that every prime $5 \le p < 512$ divides a Carmichael number of order 2, is proved in Lean 4 from these factorisations, with the standard axioms only: `PrimeCoverage.prime_dvd_carmichael2_lt_512` in [`CN2Lean/PrimeCoverage512.lean`](https://github.com/pudepiedj/Carmichael_Lean/blob/main/CN2Lean/PrimeCoverage512.lean).
+
+We have not searched above 512.
 
 ## Licence
 
