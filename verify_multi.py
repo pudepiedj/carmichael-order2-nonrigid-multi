@@ -6,6 +6,8 @@
         [--div57 data/cn2_divisible_5_7.tsv]
         [--witnesses data/cn2_prime_witnesses_512.tsv --witness-afile data/a175531_primes512.txt
          --forced data/searches/cn2_forced_p_runs.jsonl.gz]
+        [--least data/cn2_least_witnesses_512.tsv --least-afile data/a175531_least512.txt
+         --least-searches data/searches/cn2_least_runs.jsonl.gz]
 
 The dataset is tab-separated (gzip-compressed if the name ends in .gz), one header line, then one row per number,
 sorted by n:
@@ -42,6 +44,15 @@ prime, p^2 - 1 | D and p does not divide D; every pool prime q is prime, q^2 - 1
 and every mask gives a set S of pool primes with p * prod(S) == 1 (mod D), so p * prod(S) is a rigid Carmichael
 number of order 2 divisible by p. Each witness with source "forced" must be one of these numbers (a search for one
 p can supply the witness for another prime of the same number).
+With --least (version 1.3): one Carmichael number of order 2 for each prime 5 <= p < 512 whose SMALLEST prime
+factor is p, in the columns of --witnesses. Every row is checked as there, and also p == min(primes); the column
+p must again run through the primes from 5 to 509, each once. A witness with source "forced" must be among the
+forced-p search results (so give --forced too), and one with source "least" must be the smallest solution of
+the smallest-prime search for its p.
+With --least-afile: every line of that a-file (p n log10 type_p primes) must be a row of the --least table.
+With --least-searches: the smallest-prime searches, in the format of --forced, plus D_parts = [D1, D2] for a
+modulus given as two coprime factors (then D1 * D2 == D and gcd(D1, D2) == 1). Each is checked as for --forced,
+and also every pool prime exceeds p, so every solution has smallest prime factor p.
 Prints a summary and exits non-zero on any failure.
 """
 import argparse, gzip, json, math, sys
@@ -143,6 +154,61 @@ def check_div_row(f):
         return None, None, f'unparseable: {e}'
 
 
+def check_witness_row(f, forced_found, least_min=None):
+    """Check one row (p log10 k type_p source n primes) of a witness table; return (why, p, n, type_p, primes),
+    why None if it passes. With least_min (the --least table), p must also be the smallest prime, and a row
+    with source "least" must be the smallest solution of the smallest-prime search for p."""
+    p = n = tp = primes = None
+    try:
+        p, lg, k, tp, src, n, ps = f
+        p, n, primes = int(p), int(n), [int(x) for x in ps.split()]
+        tset = [] if tp == '-' else [int(x) for x in tp.split(',')]
+        if len(set(primes)) != len(primes) or primes != sorted(primes) or len(primes) < 2:
+            return 'primes repeated, unsorted or fewer than two', p, n, tp, primes
+        if not all(q < 3 * 10**24 and is_prime(q) for q in primes):
+            return 'a listed factor is not prime', p, n, tp, primes
+        if int(k) != len(primes) or math.prod(primes) != n or f'{math.log10(n):.3f}' != lg:
+            return 'k, product or log10 wrong', p, n, tp, primes
+        if any((n - 1) % (q * q - 1) and (n - q) % (q * q - 1) for q in primes):
+            return 'not a Carmichael number of order 2', p, n, tp, primes
+        if [q for q in primes if (n - 1) % (q * q - 1)] != tset:
+            return 'type_p wrong', p, n, tp, primes
+        if p not in primes:
+            return 'p does not divide n', p, n, tp, primes
+        if least_min is not None and primes[0] != p:
+            return 'p is not the smallest prime factor of n', p, n, tp, primes
+        if src == 'forced' and not any(n in v for v in forced_found.values()):
+            return 'source "forced", but not among the forced-p search results', p, n, tp, primes
+        if least_min is not None and src == 'least' and least_min.get(p) != n:
+            return 'source "least", but not the smallest solution of the smallest-prime search for p', p, n, tp, primes
+        if src not in ('census', 'nonrigid', 'div57', 'forced') + (('least',) if least_min is not None else ()):
+            return f'unknown source {src}', p, n, tp, primes
+    except Exception as e:
+        return f'unparseable: {e}', p, n, tp, primes
+    return None, p, n, tp, primes
+
+
+def check_witness_afile(path, table, label):
+    """Every line (p n log10 type_p primes) of the a-file must be the row of the table for p. Returns failures."""
+    seen = matched = fail = 0
+    for line in open(path):
+        if not line.strip() or line.startswith('#'):
+            continue
+        t = line.split()
+        seen += 1
+        p, n = int(t[0]), int(t[1])
+        if table.get(p) != (n, t[3], [int(x) for x in t[4:]]):
+            fail += 1
+            print(f'{label.upper()} A-FILE: line for p = {p} does not match the table')
+        else:
+            matched += 1
+    if seen != len(table):
+        fail += 1
+        print(f'{label.upper()} A-FILE: {seen} lines, but the table has {len(table)} rows')
+    print(f'{label} a-file: {seen} lines, {matched} match the table')
+    return fail
+
+
 def read_tsv(path, header):
     op = gzip.open if path.endswith('.gz') else open
     with op(path, 'rt') as fh:
@@ -164,6 +230,9 @@ def main():
     ap.add_argument('--witnesses')
     ap.add_argument('--witness-afile')
     ap.add_argument('--forced')
+    ap.add_argument('--least')
+    ap.add_argument('--least-afile')
+    ap.add_argument('--least-searches')
     a = ap.parse_args()
     op = gzip.open if a.data.endswith('.gz') else open
     with op(a.data, 'rt') as fh:
@@ -336,31 +405,9 @@ def main():
         wrows = read_tsv(a.witnesses, ['p', 'log10', 'k', 'type_p', 'source', 'n', 'primes'])
         wtable = {}
         for i, f in enumerate(wrows):
-            why = None
-            try:
-                p, lg, k, tp, src, n, ps = f
-                p, n, primes = int(p), int(n), [int(x) for x in ps.split()]
-                tset = [] if tp == '-' else [int(x) for x in tp.split(',')]
-                if len(set(primes)) != len(primes) or primes != sorted(primes) or len(primes) < 2:
-                    why = 'primes repeated, unsorted or fewer than two'
-                elif not all(q < 3 * 10**24 and is_prime(q) for q in primes):
-                    why = 'a listed factor is not prime'
-                elif int(k) != len(primes) or math.prod(primes) != n or f'{math.log10(n):.3f}' != lg:
-                    why = 'k, product or log10 wrong'
-                elif any((n - 1) % (q * q - 1) and (n - q) % (q * q - 1) for q in primes):
-                    why = 'not a Carmichael number of order 2'
-                elif [q for q in primes if (n - 1) % (q * q - 1)] != tset:
-                    why = 'type_p wrong'
-                elif p not in primes:
-                    why = 'p does not divide n'
-                elif src == 'forced' and not any(n in v for v in forced_found.values()):
-                    why = 'source "forced", but not among the forced-p search results'
-                elif src not in ('census', 'nonrigid', 'div57', 'forced'):
-                    why = f'unknown source {src}'
-                else:
-                    wtable[p] = (n, tp, primes)
-            except Exception as e:
-                why = f'unparseable: {e}'
+            why, p, n, tp, primes = check_witness_row(f, forced_found)
+            if not why:
+                wtable[p] = (n, tp, primes)
             if why:
                 wfail += 1
                 print(f'WITNESS FAIL line {i + 2}: {why}')
@@ -372,19 +419,66 @@ def main():
         print(f'witnesses: {len(wrows)} rows, {len(wtable)} verified, covering every prime 5 <= p < 512: '
               f'{sorted(wtable) == target}; prime factors per witness {min(ks)} to {max(ks)}')
         if a.witness_afile:
-            seen = matched = 0
-            for line in open(a.witness_afile):
-                if not line.strip() or line.startswith('#'):
+            wfail += check_witness_afile(a.witness_afile, wtable, 'witness')
+
+    least_min = {}
+    if a.least_searches:
+        runs = solutions = 0
+        with gzip.open(a.least_searches, 'rt') as fh:
+            for line in fh:
+                if not line.strip():
                     continue
-                t = line.split()
-                seen += 1
-                p, n = int(t[0]), int(t[1])
-                if wtable.get(p) != (n, t[3], [int(x) for x in t[4:]]):
+                r = json.loads(line)
+                runs += 1
+                p, D, pool = int(r['p']), int(r['D']), [int(q) for q in r['pool']]
+                masks = [int(m, 16) for m in r['masks']]
+                if 'D_parts' in r:
+                    D1, D2 = (int(x) for x in r['D_parts'])
+                    if D1 * D2 != D or math.gcd(D1, D2) != 1:
+                        wfail += 1
+                        print(f'LEAST p = {p}: D_parts are not coprime factors of D')
+                if not (is_prime(p) and D % (p * p - 1) == 0 and D % p):
                     wfail += 1
-                    print(f'WITNESS A-FILE: line for p = {p} does not match the witness table')
-                else:
-                    matched += 1
-            print(f'witness a-file: {seen} lines, {matched} match the witness table')
+                    print(f'LEAST p = {p}, D = {D}: p not prime, p^2 - 1 does not divide D, or p | D')
+                if len(set(pool)) != len(pool) or not all(
+                        q > p and is_prime(q) and D % (q * q - 1) == 0 and D % q for q in pool):
+                    wfail += 1
+                    print(f'LEAST p = {p}, D = {D}: a pool prime fails q > p, q prime, q^2 - 1 | D, q not dividing D')
+                if len(set(masks)) != len(masks) or len(masks) != int(r['count']) or 0 in masks \
+                        or any(m >> len(pool) for m in masks):
+                    wfail += 1
+                    print(f'LEAST p = {p}, D = {D}: masks repeated, empty, out of range, or count wrong')
+                for m in masks:
+                    n = p * math.prod(q for i, q in enumerate(pool) if m >> i & 1)
+                    if n % D != 1:
+                        wfail += 1
+                        print(f'LEAST p = {p}, D = {D}: mask {m:x} has p * prod(S) != 1 (mod D)')
+                    elif p not in least_min or n < least_min[p]:
+                        least_min[p] = n
+                solutions += len(masks)
+        print(f'smallest-prime searches: {runs} runs, {solutions} solutions, each a rigid CN2 with smallest prime p, '
+              f'for {len(least_min)} primes p from {min(least_min)} to {max(least_min)}')
+
+    if a.least:
+        lrows = read_tsv(a.least, ['p', 'log10', 'k', 'type_p', 'source', 'n', 'primes'])
+        ltable = {}
+        for i, f in enumerate(lrows):
+            why, p, n, tp, primes = check_witness_row(f, forced_found, least_min)
+            if why:
+                wfail += 1
+                print(f'LEAST FAIL line {i + 2}: {why}')
+            else:
+                ltable[p] = (n, tp, primes)
+        target = [q for q in range(5, 512) if is_prime(q)]
+        if [int(f[0]) for f in lrows] != target:
+            wfail += 1
+            print('LEAST FAIL: the p column is not the primes 5..509, each once, in order')
+        src = Counter(f[4] for f in lrows)
+        print(f'smallest-prime witnesses: {len(lrows)} rows, {len(ltable)} verified, each with smallest prime factor p, '
+              f'covering every prime 5 <= p < 512: {sorted(ltable) == target}; sources '
+              + ', '.join(f'{k} {v}' for k, v in sorted(src.items())))
+        if a.least_afile:
+            wfail += check_witness_afile(a.least_afile, ltable, 'smallest-prime')
 
     ok = not bad and not order and not afail and not sfail and not kfail and not dfail and not wfail
     print('ALL ROWS VERIFIED' if ok else 'VERIFICATION FAILED')

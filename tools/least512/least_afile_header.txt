@@ -1,0 +1,20 @@
+# Terms of A175531 (Carmichael numbers of order 2), one for each prime 5 <= p < 512 as SMALLEST prime factor.
+# Line by line: p, then a term k whose smallest prime factor is p, log10(k), the type-p (non-rigid) primes of k
+# separated by commas ('-' if none, i.e. k is rigid), and all prime factors of k, increasing.
+# So every prime p with 5 <= p < 512 is the smallest prime factor of some term. (No term is divisible by 2 or 3.)
+# For each p, k is the smallest such term that we know, not necessarily the smallest that exists, except:
+# for the 18 primes p = 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 67, 71, 89, 101, 113, k is below
+# 10^30, and since the b-file is complete below 10^30, k is the smallest term with smallest prime factor p.
+# No term below 10^30 has smallest prime factor any of the other 77 primes, so for them the smallest exceeds 10^30.
+# Apart from p = 5 (106 digits) and p = 7 (65 digits), every k has 15 to 98 digits, and 8 to 33 prime factors.
+# Sources: 18 terms from the b-file; 2 (for 5 and 7) from the repository below; 7 from its non-rigid data set,
+# each with one type-p prime (673 for p = 61, 2017 for 103, 193 for 131, 137, 139, 151, 181); 6 (p = 79, 97, 107,
+# 109, 127, 191) from earlier searches for terms divisible by larger primes; and 62 from searches made for this file. Each of those 62 took a modulus D with
+# p^2-1 | D and p not dividing D, a pool of primes q > p with q^2-1 | D and q not dividing D, and searched
+# completely (meet in the middle) for subsets S of the pool with p*prod(S) == 1 (mod D); every solution is a term
+# with smallest prime factor p. They found 172533 such terms in all; this file gives the smallest for each p.
+# Every k was verified directly: its listed factors are distinct primes whose product is k, the smallest is p,
+# and k == 1 or k == q (mod q^2-1) for every prime q | k. The statement "every prime 5 <= p < 512 is the smallest
+# prime factor of a term" is also proved in Lean 4 (pudepiedj/Carmichael_Lean, CN2Lean/PrimeCoverage512.lean).
+# Source and verifier: https://github.com/pudepiedj/carmichael-order2-nonrigid-multi
+#

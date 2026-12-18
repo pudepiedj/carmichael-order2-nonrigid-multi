@@ -1,4 +1,4 @@
-# Carmichael numbers of order 2 with two or more exceptional primes, examples divisible by 5 or 7, and one for every prime below 512
+# Carmichael numbers of order 2 with two or more exceptional primes, examples divisible by 5 or 7, and one for every prime below 512 as its smallest prime factor
 
 This repository publishes **1,407 Carmichael numbers of order 2** (OEIS [A175531](https://oeis.org/A175531)), every one verified from scratch:
 
@@ -10,6 +10,8 @@ This repository publishes **1,407 Carmichael numbers of order 2** (OEIS [A175531
 - **556 divisible by 5 or 7**: 8 by 5 and 548 by 7. None of these contains a non-rigid prime as a factor.
 
 Version 1.2 adds a table of **95 Carmichael numbers of order 2, one divisible by each prime $5 \le p < 512$**: for each $p$, the smallest we know. So every prime from 5 to 509 divides a term of A175531. (No term is divisible by 2 or 3.) See [Every prime below 512](#every-prime-below-512).
+
+Version 1.3 strengthens this: a table of **95 Carmichael numbers of order 2 whose *smallest* prime factor is each prime $5 \le p < 512$**. So every prime from 5 to 509 is the smallest prime factor of a term of A175531. For 18 of the primes the number is the smallest term with that smallest prime factor; for the other 77 the smallest such term exceeds $10^{30}$. See [Every prime below 512 as the smallest prime factor](#every-prime-below-512-as-the-smallest-prime-factor).
 
 | | numbers | smallest found | file |
 |---|---|---|---|
@@ -26,6 +28,8 @@ Version 1.0 held the 844 found with Howe's construction. **Version 1.1 (20 Novem
 - **556 Carmichael numbers of order 2 divisible by 5 or 7**: 8 divisible by 5 and 548 divisible by 7. All are rigid (no type-$p$ prime). The smallest found have 106 digits (by 5) and 65 digits (by 7), and both were also verified in Lean. No term of A175531 below $10^{30}$ is divisible by 5 or 7.
 
 **Version 1.2 (17 December 2026)** adds the table of one Carmichael number of order 2 for each prime $5 \le p < 512$, its own a-file `data/a175531_primes512.txt`, the 17 searches that supplied 16 of the 95, and their check in `verify_multi.py`. Nothing in version 1.1 changed.
+
+**Version 1.3 (18 December 2026)** adds the table of one Carmichael number of order 2 with smallest prime factor $p$ for each prime $5 \le p < 512$, its a-file `data/a175531_least512.txt`, the 62 searches that supplied 62 of the 95, and their check in `verify_multi.py`. Nothing in version 1.2 changed, except that `tools/primes512/ladderp.py` gained the option `--least`.
 
 All 1,407 numbers of version 1.1 are in one OEIS a-file, `data/a175531_composite.txt` (see [Files](#files)). It was published in [A175531](https://oeis.org/A175531) as [`a175531_1.txt`](https://oeis.org/A175531/a175531_1.txt) in revision 57 (26 November 2026), together with a link to this repository and two comments on these numbers. The published file is byte-for-byte identical to the one here.
 
@@ -115,6 +119,9 @@ The model fits the pairs well. Ten hits against 15.1 predicted for the triples i
 | `data/cn2_prime_witnesses_512.tsv` | version 1.2: one number for each prime $5 \le p < 512$: `p`, `log10`, `k`, `type_p` (`-` if rigid), `source`, `n`, `primes` |
 | `data/a175531_primes512.txt` | the same 95 as an OEIS a-file, one line per prime: `p`, the number, `log10`, `type_p`, its prime factors |
 | `data/searches/cn2_forced_p_runs.jsonl.gz` | version 1.2: the 17 forced-$p$ searches, with every solution (268,237) |
+| `data/cn2_least_witnesses_512.tsv` | version 1.3: for each prime $5 \le p < 512$, a number with smallest prime factor $p$, in the columns of `cn2_prime_witnesses_512.tsv` |
+| `data/a175531_least512.txt` | the same 95 as an OEIS a-file, in the format of `a175531_primes512.txt` |
+| `data/searches/cn2_least_runs.jsonl.gz` | version 1.3: the 62 smallest-prime searches, with every solution (172,533) |
 | `data/searches/cn2_ktree_runs.jsonl` | the k-tree run records for sets of two or more type-$p$ primes (7 runs, including 4 null runs) |
 | `data/searches/*.jsonl` | the search records: one line per search, with $L_0$, $T$, pool size, prediction, run time and every value found |
 | `data/targets/` | the priced sets that were searched: `cn2_twin_pairs.json.gz` (pairs) and `cn2_triple_sets.json` (triples) |
@@ -141,7 +148,9 @@ cd data && shasum -a 256 -c SHA256SUMS && cd ..
 python3 verify_multi.py --afile data/a175531_composite.txt --searches data/searches/cn2_t*.jsonl \
     --ktree data/cn2_ktree_multi.tsv --ktree-searches data/searches/cn2_ktree_runs.jsonl \
     --div57 data/cn2_divisible_5_7.tsv --witnesses data/cn2_prime_witnesses_512.tsv \
-    --witness-afile data/a175531_primes512.txt --forced data/searches/cn2_forced_p_runs.jsonl.gz
+    --witness-afile data/a175531_primes512.txt --forced data/searches/cn2_forced_p_runs.jsonl.gz \
+    --least data/cn2_least_witnesses_512.tsv --least-afile data/a175531_least512.txt \
+    --least-searches data/searches/cn2_least_runs.jsonl.gz
 ```
 
 The original check of version 1.0, `python3 verify_multi.py --afile data/a175531_multi.txt --searches data/searches/cn2_t*.jsonl`, still works.
@@ -158,7 +167,7 @@ With `--afile` it checks that every a-file number is in the dataset with the sam
 - `times_found` matches the number of searches reporting each number;
 - every number came from some search.
 
-A search that appears twice in the records, because it was rerun, is counted once. The check then prints the found-against-predicted table above. It needs only Python 3 and takes under a second. With `--ktree` it checks the k-tree rows in the same way, and with `--ktree-searches` that every k-tree row was reported by a run with the same type-$p$ set and $n \equiv 1 \pmod{L_0}$. With `--div57` it checks that every number divisible by 5 or 7 is a product of the listed distinct primes, that 5 or 7 is among them, and that $n \equiv 1 \pmod{p^2-1}$ at every prime. With `--afile` every a-file number must be in one of the datasets with the same factors and the same type-$p$ primes. The last run gave:
+A search that appears twice in the records, because it was rerun, is counted once. The check then prints the found-against-predicted table above. It needs only Python 3, and the full check above takes about 3 seconds. With `--ktree` it checks the k-tree rows in the same way, and with `--ktree-searches` that every k-tree row was reported by a run with the same type-$p$ set and $n \equiv 1 \pmod{L_0}$. With `--div57` it checks that every number divisible by 5 or 7 is a product of the listed distinct primes, that 5 or 7 is among them, and that $n \equiv 1 \pmod{p^2-1}$ at every prime. With `--afile` every a-file number must be in one of the datasets with the same factors and the same type-$p$ primes. The last run gave:
 
 ```
 "rows": 844, "verified": 844, "failed": 0, "order_violations": 0
@@ -170,7 +179,10 @@ divisible by 5 or 7: 556 rows, 556 verified (5: 8, 7: 548), smallest with 5: 106
 a-file: 1407 numbers, 1407 found in the datasets with the same primes p and factors
 forced-p searches: 17 runs, 268237 solutions, 268237 distinct rigid CN2s, for p = 157, 179, 277, ..., 503
 witnesses: 95 rows, 95 verified, covering every prime 5 <= p < 512: True; prime factors per witness 8 to 33
-witness a-file: 95 lines, 95 match the witness table
+witness a-file: 95 lines, 95 match the table
+smallest-prime searches: 62 runs, 172533 solutions, each a rigid CN2 with smallest prime p, for 62 primes p from 73 to 509
+smallest-prime witnesses: 95 rows, 95 verified, each with smallest prime factor p, covering every prime 5 <= p < 512: True; sources census 18, div57 2, forced 6, least 62, nonrigid 7
+smallest-prime a-file: 95 lines, 95 match the table
 ALL ROWS VERIFIED
 ```
 
@@ -248,6 +260,37 @@ With `--witnesses`, `--witness-afile` and `--forced`, `verify_multi.py` checks t
 - every witness from `forced` is among those solutions.
 
 The same statement, that every prime $5 \le p < 512$ divides a Carmichael number of order 2, is proved in Lean 4 from these factorisations, with the standard axioms only: `PrimeCoverage.prime_dvd_carmichael2_lt_512` in [`CN2Lean/PrimeCoverage512.lean`](https://github.com/pudepiedj/Carmichael_Lean/blob/main/CN2Lean/PrimeCoverage512.lean).
+
+We have not searched above 512.
+
+## Every prime below 512 as the smallest prime factor
+
+`data/cn2_least_witnesses_512.tsv` (version 1.3) gives, for each prime $5 \le p < 512$, a Carmichael number of order 2 whose **smallest** prime factor is $p$: the smallest we know. That is stronger than the table above, whose number for $p$ usually has smaller prime factors as well. The column `source` says where each came from:
+
+| source | primes $p$ | where the number is |
+|---|---|---|
+| `census` | 18 (11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 67, 71, 89, 101, 113) | a term below $10^{30}$, in the certified census (the b-file of A175531) |
+| `nonrigid` | 7 (61, 103, 131, 137, 139, 151, 181) | the non-rigid dataset [carmichael-order2-nonrigid](https://github.com/pudepiedj/carmichael-order2-nonrigid); each has one type-$p$ prime: 673 for 61, 2017 for 103, 193 for the other five |
+| `div57` | 2 (5, 7) | `data/cn2_divisible_5_7.tsv`; both have smallest prime 5 or 7 |
+| `forced` | 6 (79, 97, 107, 109, 127, 191) | `data/searches/cn2_forced_p_runs.jsonl.gz`, from the version 1.2 searches for larger primes |
+| `least` | 62 | `data/searches/cn2_least_runs.jsonl.gz` |
+
+The census is complete below $10^{30}$, and the smallest prime factors of its terms are exactly the 18 primes in the first row. So for those 18 the number here is the smallest term with that smallest prime factor, and for each of the other 77 primes the smallest such term exceeds $10^{30}$. For those 77 the number here is only the smallest we know.
+
+A smallest-prime search is a forced search whose pool primes all exceed $p$. It fixes $p$ and a modulus $D$ with $p^2-1 \mid D$ and $p \nmid D$, takes primes $q > p$ with $q \nmid D$ and $q^2-1 \mid D$, and finds every subset $S$ with $p\prod S \equiv 1 \pmod D$. Each such $p\prod S$ is a rigid Carmichael number of order 2 with smallest prime factor $p$.
+- For 61 primes, `tools/primes512/ladderp.py p --least` chose $D < 2^{63}$ with 63 pool primes, and `tools/div57/mitm7.c` searched it (`./mitm7 p 30 33 threads < pool > sol`). Most took between 1 and 5 minutes.
+- For 503, $503^2-1 = 2^4\cdot 3^2\cdot 7\cdot 251$, and no $D < 2^{63}$ has 64 pool primes above 503. `tools/least512/ladder503.py` took $D = 2^8\cdot 3^4\cdot 5^2\cdot 7\cdot 11\cdot 13\cdot 17\cdot 19\cdot 23\cdot 29\cdot 31\cdot 41\cdot 251 \approx 2^{65.0}$ with 68 pool primes, written as two coprime factors below $2^{63}$ (`D_parts`). `tools/div57/mitm7x.c` searched all 68 in 23 minutes (`./mitm7x 503 32 36 threads < pool > sol`).
+
+The 62 searches found 172,533 numbers, between 7 (for 479) and 45,442 (for 73), against 173,167 expected (the sum of $2^{|\text{pool}|}/\varphi(D)$ over the searches): a ratio of 0.996. The table gives the smallest solution for each $p$. Those have between 47 and 98 digits. Over the whole table, every number has 15 to 98 digits except those for 5 (106) and 7 (65), and between 8 and 33 prime factors. `tools/least512/make_least_runs.py` packs the searches, `make_least_witnesses.py` writes the table, and `build_least_afile.py` (with `least_afile_header.txt`) writes the a-file, re-verifying every term.
+
+With `--least`, `--least-afile` and `--least-searches`, `verify_multi.py` checks that:
+- every row is a Carmichael number of order 2 with the type-$p$ primes listed, and its smallest prime factor is $p$;
+- the column `p` runs through the primes from 5 to 509, each once;
+- every line of the a-file matches the table;
+- in every smallest-prime search, $p^2-1 \mid D$, and every pool prime $q$ exceeds $p$, with $q^2-1 \mid D$; every solution satisfies $p\prod S \equiv 1 \pmod D$; and `D_parts`, where given, are coprime with product $D$;
+- every number from `least` is the smallest solution of the search for its $p$, and every number from `forced` is among the version 1.2 solutions (so give `--forced` too).
+
+The same statement, that every prime $5 \le p < 512$ is the smallest prime factor of a Carmichael number of order 2, is proved in Lean 4 from these factorisations, with the standard axioms only: `PrimeCoverage.prime_minFac_carmichael2_lt_512` in [`CN2Lean/PrimeCoverage512.lean`](https://github.com/pudepiedj/Carmichael_Lean/blob/main/CN2Lean/PrimeCoverage512.lean).
 
 We have not searched above 512.
 
